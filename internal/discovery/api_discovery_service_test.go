@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/OmniTrustILM/ct-logs-discovery-provider/internal/db"
@@ -350,5 +351,84 @@ func TestDiscoverCertificateToleratesAnEmptyDomainAndForeignCredential(t *testin
 	}
 	if response.Code != http.StatusNotFound {
 		t.Errorf("code: got %d, want %d", response.Code, http.StatusNotFound)
+	}
+}
+
+func TestNewSSLMateClientLimitsTheRequestTime(t *testing.T) {
+	setMandatoryDatabaseEnv(t)
+
+	if got := newSSLMateClient().GetConfig().HTTPClient.Timeout; got <= 0 {
+		t.Errorf("request timeout: got %s, want a limit", got)
+	}
+}
+
+func TestDiscoveryCertificatesFailsWhenSSLMateDoesNotAnswer(t *testing.T) {
+	setMandatoryDatabaseEnv(t)
+	server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		panic(http.ErrAbortHandler) // closes the connection without an answer
+	}))
+	defer server.Close()
+	t.Setenv("SSLMATE_BASE_URL", server.URL)
+
+	repo := &fakeDiscoveryRepository{}
+	svc := &DiscoveryAPIService{discoveryRepo: repo, log: zap.NewNop()}
+	target := &db.Discovery{UUID: "discovery-uuid", Name: "example.com"}
+
+	// The fake clock of the bubble skips the delays between the attempts.
+	synctest.Test(t, func(t *testing.T) {
+		svc.DiscoveryCertificates(t.Context(), target, "example.com", "", false, false, time.Now().Add(-time.Hour), time.Now())
+	})
+
+	if target.Status != model.FAILED {
+		t.Fatalf("status: got %q, want %q", target.Status, model.FAILED)
+	}
+	if !strings.Contains(string(target.Meta), "EOF") {
+		t.Errorf("failure reason: got %q, want the transport error", string(target.Meta))
+	}
+	if len(repo.updateDiscoveryCalls) != 1 {
+		t.Errorf("UpdateDiscovery calls: got %d, want 1", len(repo.updateDiscoveryCalls))
+	}
+}
+
+func TestSSLMateErrorMessageKeepsTheTransportError(t *testing.T) {
+	response := &http.Response{StatusCode: http.StatusServiceUnavailable, Status: "503 Service Unavailable"}
+
+	if got := sslMateErrorMessage(response, context.DeadlineExceeded); got != context.DeadlineExceeded.Error() {
+		t.Errorf("message: got %q, want the transport error", got)
+	}
+}
+
+func TestSSLMateErrorMessage(t *testing.T) {
+	setMandatoryDatabaseEnv(t)
+	tests := map[string]struct {
+		status      int
+		contentType string
+		body        string
+		want        string
+	}{
+		"error object":    {http.StatusTooManyRequests, "application/json", `{"code":"rate_limited","message":"rate limited"}`, "rate limited"},
+		"empty body":      {http.StatusServiceUnavailable, "application/json", "", "SSLMate request answered with 503 Service Unavailable"},
+		"page of a proxy": {http.StatusBadGateway, "text/html", "<html></html>", "SSLMate request answered with 502 Bad Gateway"},
+		"no error status": {http.StatusNotModified, "application/json", "", "SSLMate request answered with 304 Not Modified"},
+		"invalid answer":  {http.StatusOK, "text/html", "<html></html>", "undefined response type"},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", tt.contentType)
+				w.WriteHeader(tt.status)
+				_, _ = w.Write([]byte(tt.body))
+			}))
+			defer server.Close()
+			t.Setenv("SSLMATE_BASE_URL", server.URL)
+
+			_, response, err := newSSLMateClient().CTSearchV1APIService.GetIssuances(t.Context(), zap.NewNop(), "example.com", "", false, false, "", time.Now(), time.Now()).Execute()
+			if err == nil {
+				t.Fatal("expected an error")
+			}
+			if got := sslMateErrorMessage(response, err); got != tt.want {
+				t.Errorf("message: got %q, want %q", got, tt.want)
+			}
+		})
 	}
 }

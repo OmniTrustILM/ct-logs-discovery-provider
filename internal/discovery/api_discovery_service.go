@@ -3,6 +3,7 @@ package discovery
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"github.com/OmniTrustILM/ct-logs-discovery-provider/internal/config"
 	"github.com/OmniTrustILM/ct-logs-discovery-provider/internal/db"
 	"github.com/OmniTrustILM/ct-logs-discovery-provider/internal/logger"
@@ -192,6 +193,9 @@ func (s *DiscoveryAPIService) GetDiscovery(ctx context.Context, uuid string, dis
 
 }
 
+// sslMateRequestTimeout limits one SSLMate request, including reading the answer.
+const sslMateRequestTimeout = time.Minute
+
 // newSSLMateClient builds the SSLMate API client used to search certificate
 // transparency logs, identifying this connector and honouring the configured
 // base URL.
@@ -201,7 +205,25 @@ func newSSLMateClient() *sslmate.APIClient {
 	clientConfig.Servers = sslmate.ServerConfigurations{
 		{URL: config.Get().SslMate.BaseUrl},
 	}
+	clientConfig.HTTPClient = &http.Client{Timeout: sslMateRequestTimeout}
 	return sslmate.NewAPIClient(clientConfig)
+}
+
+// sslMateErrorMessage returns the message SSLMate sent, or the HTTP status when
+// the error answer has none, as from a proxy. Without an error answer, such as
+// when the API is unreachable, it returns the text of err.
+func sslMateErrorMessage(response *http.Response, err error) string {
+	var apiErr *sslmate.GenericOpenAPIError
+	if !errors.As(err, &apiErr) {
+		return err.Error()
+	}
+	if errorObject, ok := apiErr.Model().(sslmate.ErrorObject); ok && errorObject.Message != "" {
+		return errorObject.Message
+	}
+	if response != nil && response.StatusCode >= http.StatusMultipleChoices {
+		return "SSLMate request answered with " + response.Status
+	}
+	return err.Error()
 }
 
 func (s *DiscoveryAPIService) DiscoveryCertificates(ctx context.Context, discovery *db.Discovery, domain string, apiKey string, includeSubdomains bool, matchWildcards bool, discoveredFrom time.Time, discoveredBefore time.Time) {
@@ -215,18 +237,19 @@ func (s *DiscoveryAPIService) DiscoveryCertificates(ctx context.Context, discove
 	after := ""
 	for {
 		var response *[]sslmate.IssuanceObject
+		var httpResponse *http.Response
 		var err error
 
 		// Retry loop with exponential backoff and jitter
 		for attempt := 0; attempt < maxRetries; attempt++ {
-			response, _, err = client.CTSearchV1APIService.GetIssuances(ctx, s.log, domain, apiKey, includeSubdomains, matchWildcards, after, discoveredFrom, discoveredBefore).Execute()
+			response, httpResponse, err = client.CTSearchV1APIService.GetIssuances(ctx, s.log, domain, apiKey, includeSubdomains, matchWildcards, after, discoveredFrom, discoveredBefore).Execute()
 
 			if err == nil {
 				break // exit retry loop if successful
 			}
 
 			// Log the error and prepare for the next retry
-			s.log.With(logger.Fields(ctx)...).Error("Attempt " + strconv.Itoa(attempt+1) + " failed: " + err.(*sslmate.GenericOpenAPIError).Model().(sslmate.ErrorObject).Message)
+			s.log.With(logger.Fields(ctx)...).Error("Attempt " + strconv.Itoa(attempt+1) + " failed: " + sslMateErrorMessage(httpResponse, err))
 
 			// Introduce a random delay before retrying
 			waitTime := baseDelay * time.Duration(1<<attempt)             // Exponential backoff
@@ -237,7 +260,7 @@ func (s *DiscoveryAPIService) DiscoveryCertificates(ctx context.Context, discove
 		}
 
 		if err != nil {
-			s.failDiscovery(ctx, discovery, err.(*sslmate.GenericOpenAPIError).Model().(sslmate.ErrorObject).Message)
+			s.failDiscovery(ctx, discovery, sslMateErrorMessage(httpResponse, err))
 			return
 		}
 
