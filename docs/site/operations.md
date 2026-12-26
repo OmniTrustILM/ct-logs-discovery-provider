@@ -47,7 +47,12 @@ A discovery keeps its certificates in memory until it ends. For a domain with ve
 
 ## Back up the database
 
-The schema `ctlogs` holds the discoveries and copies of their certificates. The platform has imported the certificates of a finished discovery into its own inventory, so losing the schema does not remove them. You need a backup only to go back to an older version of the connector.
+The schema `ctlogs` holds the discoveries and copies of their certificates. Back it up together with the database of the platform, and before every upgrade, because you need a backup to go back to an older version of the connector.
+
+If the schema is lost:
+
+- Certificates that the platform has already imported stay in its inventory.
+- Discoveries that are still running, and results that the platform has not imported yet, are lost. Create these discoveries again.
 
 When you delete a discovery in the platform, the connector deletes its copy. The certificates of deleted discoveries are removed once a day, at midnight UTC.
 
