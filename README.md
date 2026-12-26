@@ -2,9 +2,9 @@
 
 CT Log discovery provider is the implementation of the following `Function Groups` and `Kinds`:
 
-| Function Group       | Kind         |
-|----------------------|--------------|
-| `Discovery Provider` | `CT-SSLMate` |
+| Function Group       | Kind             |
+|----------------------|------------------|
+| `Discovery Provider` | `CTLogs-SSLMate` |
 
 CT Logs discovery provider allows you to perform the following operations:
 
@@ -17,23 +17,14 @@ CT Logs discovery provider requires the PostgreSQL database version 12+.
 
 ## Docker container
 
-CT Logs discovery provider is provided as a Docker container. Use the `ilm/ct-logs-discovery-provider:tagname` image to pull the required image from the repository. It can be configured using the following environment variables:
+CT Logs discovery provider is provided as a Docker container. Use the `hub.omnitrustregistry.com/ilm/ct-logs-discovery-provider:tagname` to pull the required image from the repository. The [configuration reference](docs/site/deployment/configuration.md) lists its environment variables.
 
-| Variable            | Description                                                                                     | Required                                           | Default value |
-|---------------------|-------------------------------------------------------------------------------------------------|----------------------------------------------------|---------------|
-| `SERVER_PORT`       | Port where the service is exposed                                                               | ![](https://img.shields.io/badge/-NO-red.svg)      | `8080`        |
-| `DATABASE_HOST`     | Database host                                                                                   | ![](https://img.shields.io/badge/-NO-red.svg)      | `localhost`   |
-| `DATABASE_PORT`     | Database port                                                                                   | ![](https://img.shields.io/badge/-NO-red.svg)      | `5432`        |
-| `DATABASE_NAME`     | Database name                                                                                   | ![](https://img.shields.io/badge/-YES-success.svg) | `N/A`         |
-| `DATABASE_USER`     | Database user                                                                                   | ![](https://img.shields.io/badge/-YES-success.svg) | `N/A`         |
-| `DATABASE_PASSWORD` | Database password                                                                               | ![](https://img.shields.io/badge/-YES-success.svg) | `N/A`         |
-| `DATABASE_SCHEMA`   | Database schema                                                                                 | ![](https://img.shields.io/badge/-NO-red.svg)      | `ctlogs`      |
-| `LOG_LEVEL`         | Logging level for the service, allowed value is `DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL` | ![](https://img.shields.io/badge/-NO-red.svg)      | `INFO`        |
+## Documentation and deployment
 
-## SSLMate specific configuration
-
-CT Logs discovery provider requires the following configuration for the SSLMate provider:
-
-| Variable           | Description                  | Required                                      | Default value                 |
-|--------------------|------------------------------|-----------------------------------------------|-------------------------------|
-| `SSLMATE_BASE_URL` | Base URL for the SSLMate API | ![](https://img.shields.io/badge/-NO-red.svg) | `https://api.certspotter.com` |
+| Path | Contents |
+|---|---|
+| [`docs/site`](docs/site/overview.md) | User documentation: overview, deployment, integration guide, operation and troubleshooting |
+| [`docs/postman`](docs/postman/README.md) | Postman collection to try the API of a locally running connector |
+| [`deploy/charts/ct-logs-discovery-provider`](deploy/charts/ct-logs-discovery-provider/README.md) | Helm chart |
+| [`deploy/operator`](deploy/operator/README.md) | `Connector` resource for the ILM operator |
+| [`connector.yaml`](connector.yaml) | Connector descriptor |
