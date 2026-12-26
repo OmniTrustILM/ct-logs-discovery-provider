@@ -216,7 +216,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "setTimeout(() => {}, 2000);"
+                  "setTimeout(() => {}, 5000);"
                 ]
               }
             },
@@ -229,8 +229,11 @@
                   "const discovery = pm.response.json();",
                   "const attempts = Number(pm.environment.get(\"attempts\")) + 1;",
                   "pm.environment.set(\"attempts\", attempts);",
-                  "if (discovery.status === \"inProgress\" && attempts < 30) {",
+                  "if (discovery.status === \"inProgress\" && attempts < 180) {",
                   "    pm.execution.setNextRequest(pm.info.requestName);",
+                  "} else if (discovery.status === \"inProgress\") {",
+                  "    pm.test(\"the discovery ends within 15 minutes\", () => pm.expect.fail(\"it is still in progress\"));",
+                  "    pm.execution.setNextRequest(null);",
                   "} else {",
                   "    pm.test(\"the discovery is completed\", () => pm.expect(discovery.status).to.eql(\"completed\"));",
                   "    pm.test(\"the certificates have content\", () => {",
@@ -270,7 +273,7 @@
                 }
               }
             },
-            "description": "Repeats itself in a run of the collection until the discovery has ended. Otherwise, send it again while the status is inProgress."
+            "description": "Repeats itself in a run of the collection until the discovery has ended, for at most 15 minutes. If the discovery is still in progress then, the run stops and does not delete it. When you send it by hand, repeat it while the status is inProgress."
           }
         }
       ]

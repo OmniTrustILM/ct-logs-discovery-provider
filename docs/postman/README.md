@@ -55,7 +55,9 @@ npx newman run docs/postman/ct-logs-discovery-provider.postman_collection.json \
   -e docs/postman/ct-logs-discovery-provider.postman_environment.json
 ```
 
-If the discovery stays in progress, SSLMate probably refused more requests without an API key. The log of the connector says so. Try again after an hour.
+If SSLMate refuses a request, the connector tries it again with growing pauses, so a discovery can take several minutes. The run waits up to 15 minutes. If the discovery is still in progress then, the run stops and does not delete it.
+
+If the discovery fails or stays in progress, SSLMate probably refused more requests without an API key. The log of the connector says so. Try again after an hour.
 
 ## 4. Stop the containers
 
