@@ -3,10 +3,12 @@ package model
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"github.com/OmniTrustILM/ct-logs-discovery-provider/internal/logger"
 	"github.com/tidwall/gjson"
 	"go.uber.org/zap"
+	"reflect"
 	"strings"
 )
 
@@ -204,12 +206,12 @@ func unmarshalAttributeContent(ctx context.Context, content []byte, contentType 
 		}
 
 		result = credentialContent
-		if err != nil {
-			// TODO:  json: cannot unmarshal object into Go struct field DataAttribute.data.attributes.content of type model.AttributeContent
-			// if error message contains this string, then we have a problem with unmarshalling the content
-			if !strings.HasPrefix(err.Error(), "json: cannot unmarshal object into Go struct field DataAttribute.data.attributes.content of type model.AttributeContent") {
-				log.Error(err.Error(), zap.String("content", string(content)))
-			}
+		// the nested contents are read above, because an interface cannot be unmarshalled;
+		// the content is not logged, because it holds the secret
+		var typeError *json.UnmarshalTypeError
+		nestedContent := errors.As(err, &typeError) && typeError.Type == reflect.TypeFor[AttributeContent]()
+		if err != nil && !nestedContent {
+			log.Error(err.Error())
 		}
 	}
 
