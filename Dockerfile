@@ -2,7 +2,7 @@
 # Install golang
 
 # Build Stage
-FROM golang:1.26-alpine3.23 AS builder
+FROM golang:1.27-alpine3.25 AS builder
 
 ENV WRK_DIR=/app
 
@@ -20,7 +20,7 @@ COPY docker /app/docker
 #
 # Run Stage
 #
-FROM alpine:3.24
+FROM alpine:3.25
 
 LABEL org.opencontainers.image.authors="ILM <ilm@omnitrust.com>"
 
