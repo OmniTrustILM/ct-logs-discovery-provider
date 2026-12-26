@@ -9,7 +9,7 @@ Guidance for agents working in this repository.
 | `cmd`                 | Entry point (`main.go`): loads config, connects to Postgres via GORM, creates/selects the schema, runs migrations, wires the discovery/health/connector-info APIs and their HTTP routes, and runs a daily goroutine that deletes orphaned certificates. |
 | `internal/config`     | Environment-variable contract: `Config` and `Get()`.                                       |
 | `internal/db`         | GORM Postgres connection setup (schema-scoped naming strategy), the `golang-migrate`-based migration runner, and the discovery repository (CRUD plus orphaned-certificate cleanup). |
-| `internal/discovery`  | The `Discovery Provider` / `CT-SSLMate` API: connector-attribute definitions and the service that drives certificate discovery against the SSLMate CT-search API, including retry handling. |
+| `internal/discovery`  | The `Discovery Provider` / `CTLogs-SSLMate` API: connector-attribute definitions and the service that drives certificate discovery against the SSLMate CT-search API, including retry handling. |
 | `internal/health`     | Health-check API.                                                                          |
 | `internal/connectorInfo` | Connector info API (function groups, kinds, and endpoint introspection).               |
 | `internal/model`      | Generated OpenAPI model DTOs and router plumbing. `attributes_test.go` is the one hand-maintained test in this otherwise-generated package. |

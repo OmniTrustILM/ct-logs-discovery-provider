@@ -1,0 +1,76 @@
+# ct-logs-discovery-provider -- ILM operator Connector CR.
+#
+# From this object the ILM operator renders a Deployment, a Service, a
+# ServiceAccount and a NetworkPolicy. The README next to this file lists the
+# prerequisites, explains every <PLACEHOLDER> and shows how to register the
+# connector: the operator registers v2 connectors only, and this one serves v1.
+apiVersion: otilm.com/v1alpha1
+kind: Connector
+metadata:
+  name: ct-logs-discovery-provider
+  namespace: <NAMESPACE>              # e.g. ilm
+  labels:
+    app.kubernetes.io/part-of: ilm-platform
+spec:
+  replicas: 1
+
+  image:
+    # Public repository: no pull secret needed.
+    repository: hub.omnitrustregistry.com/ilm/ct-logs-discovery-provider
+    tag: "<IMAGE_TAG>"                 # a released version
+    pullPolicy: IfNotPresent
+
+  service:
+    port: 8080                         # must equal SERVER_PORT below
+    type: ClusterIP
+
+  # As in the Helm chart: the image runs as non-root uid/gid 10001 on a
+  # read-only root filesystem.
+  securityContext:
+    runAsNonRoot: true
+    readOnlyRootFilesystem: true
+
+  resources: {}
+    # Suggested requests; limits are a conscious choice for the user.
+    # requests:
+    #   cpu: 30m
+    #   memory: 40M
+
+  env:
+    - name: DATABASE_SSL_MODE
+      value: "require"                 # disable for a database without encryption
+    - name: DATABASE_SCHEMA
+      value: "ctlogs"                  # created and migrated by the connector
+    - name: SERVER_PORT
+      value: "8080"                    # must equal spec.service.port above
+    - name: LOG_LEVEL
+      value: "INFO"                    # DEBUG logs the SSLMate API key
+
+  # Create this Secret before the first start.
+  secretRefs:
+    - name: ct-logs-discovery-provider-credentials
+      type: env
+      keys:
+        - secretKey: database_host
+          envVar: DATABASE_HOST
+        - secretKey: database_port
+          envVar: DATABASE_PORT
+        - secretKey: database_name
+          envVar: DATABASE_NAME
+        - secretKey: database_user
+          envVar: DATABASE_USER
+        - secretKey: database_password
+          envVar: DATABASE_PASSWORD
+
+  probes:
+    liveness:
+      path: /v1/health
+    readiness:
+      path: /v1/health
+    startup:
+      path: /v1/health
+      failureThreshold: 45
+
+  # Answers as long as the process runs; it does not check the database.
+  healthCheck:
+    path: /v1/health

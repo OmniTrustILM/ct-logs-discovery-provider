@@ -1,0 +1,168 @@
+apiVersion: catalog.otilm.com/v1
+kind: Connector
+metadata:
+  id: ct-logs-discovery-provider
+  name: CT Logs Discovery Provider
+  description: Discovers the certificates issued for your domains in the public Certificate Transparency logs, through the SSLMate search API.
+  vendor: OmniTrust
+  license: Apache-2.0
+  owner: { team: OmniTrustILM/connectors }
+  support: official
+  keywords: [discovery, certificate-transparency, ct-logs, sslmate, cert-spotter, domain]
+  lifecycle: active
+  repository: https://github.com/OmniTrustILM/ct-logs-discovery-provider
+spec:
+  capabilities:
+    v1:
+      functionGroups:
+        - code: discoveryProvider
+          kinds:
+            - CTLogs-SSLMate
+  compatibility:
+    platform: "^2.21.0"
+    operator: "^1.1.0"
+    architectures: [amd64, arm64]
+  registration:
+    defaultName: CT-Logs-Discovery-Provider
+    authTypes: [none]
+  requirements:
+    database: true
+    egress: HTTPS to api.certspotter.com on port 443, directly or through a proxy.
+  operations:
+    multipleReplicas: true
+    rollout: rolling
+    upgrade: guided
+  sizing:
+    basis: estimated
+    replicas: { minimum: 1, highAvailability: 2 }
+    containers:
+      - name: connector
+        requests: { cpu: 30m, memory: 40M }
+    database: { initial: 16Mi }
+    scalesWith: Number of certificates found by the discoveries that run at the same time
+    notes: "A discovery keeps its certificates in memory until it ends. The database keeps them until their discovery is deleted."
+  docs: { path: docs/site }
+  deployment:
+    kubernetes:
+      image: hub.omnitrustregistry.com/ilm/ct-logs-discovery-provider
+      chart:
+        name: ct-logs-discovery-provider
+        path: deploy/charts/ct-logs-discovery-provider
+      operator:
+        manifest: deploy/operator/ct-logs-discovery-provider.connector.yaml
+      port: 8080
+      parameters:
+        - name: DATABASE_HOST
+          title: Database host
+          description: Host name of the PostgreSQL database. The chart reads it from the Secret named by existingSecret, or from the Secret it creates from its database values.
+          type: string
+          required: true
+          secret: true
+          advanced: false
+          bind: { secretRef: { name: ct-logs-discovery-provider-credentials, key: database_host } }
+        - name: DATABASE_PORT
+          title: Database port
+          description: Port of the PostgreSQL database. The chart reads it from the Secret named by existingSecret, or from the Secret it creates from its database values.
+          type: string
+          required: true
+          secret: true
+          advanced: false
+          bind: { secretRef: { name: ct-logs-discovery-provider-credentials, key: database_port } }
+        - name: DATABASE_NAME
+          title: Database name
+          description: Name of the database. The chart reads it from the Secret named by existingSecret, or from the Secret it creates from its database values.
+          type: string
+          required: true
+          secret: true
+          advanced: false
+          bind: { secretRef: { name: ct-logs-discovery-provider-credentials, key: database_name } }
+        - name: DATABASE_USER
+          title: Database user
+          description: Database user. The chart reads it from the Secret named by existingSecret, or from the Secret it creates from its database values.
+          type: string
+          required: true
+          secret: true
+          advanced: false
+          bind: { secretRef: { name: ct-logs-discovery-provider-credentials, key: database_user } }
+        - name: DATABASE_PASSWORD
+          title: Database password
+          description: Password of the database user. The chart reads it from the Secret named by existingSecret, or from the Secret it creates from its database values.
+          type: string
+          required: true
+          secret: true
+          advanced: false
+          bind: { secretRef: { name: ct-logs-discovery-provider-credentials, key: database_password } }
+        - name: DATABASE_SSL_MODE
+          title: Database SSL mode
+          description: Whether the connection to the database is encrypted and the certificate of the server is checked. The chart sets disable unless database.sslMode has another value.
+          type: enum
+          default: require
+          allowedValues: [disable, allow, prefer, require, verify-ca, verify-full]
+          required: false
+          secret: false
+          advanced: false
+          bind: { env: DATABASE_SSL_MODE }
+        - name: LOG_LEVEL
+          title: Log level
+          description: Verbosity of the log. DEBUG writes whole requests, including the SSLMate API key.
+          type: enum
+          default: INFO
+          allowedValues: [DEBUG, INFO, WARN, ERROR, PANIC, FATAL]
+          required: false
+          secret: false
+          advanced: false
+          bind: { env: LOG_LEVEL }
+        - name: HTTPS_PROXY
+          title: HTTPS proxy
+          description: URL of the proxy for the connection to SSLMate, for example http://proxy.example.com:3128.
+          type: string
+          default: ""
+          required: false
+          secret: false
+          advanced: false
+          bind: { env: HTTPS_PROXY }
+        - name: NO_PROXY
+          title: Proxy exceptions
+          description: Hosts that the connector reaches without the proxy, separated by commas.
+          type: string
+          default: ""
+          required: false
+          secret: false
+          advanced: true
+          bind: { env: NO_PROXY }
+        - name: DATABASE_SCHEMA
+          title: Database schema
+          description: Database schema the connector creates, migrates and uses.
+          type: string
+          default: ctlogs
+          required: false
+          secret: false
+          advanced: true
+          bind: { env: DATABASE_SCHEMA }
+        - name: DATABASE_PROPS
+          title: Database connection options
+          description: Further options of the database connection, separated by spaces, for example sslrootcert=/certs/ca.crt.
+          type: string
+          default: ""
+          required: false
+          secret: false
+          advanced: true
+          bind: { env: DATABASE_PROPS }
+        - name: SSLMATE_BASE_URL
+          title: SSLMate URL
+          description: URL of the SSLMate Certificate Transparency Search API.
+          type: string
+          default: https://api.certspotter.com
+          required: false
+          secret: false
+          advanced: true
+          bind: { env: SSLMATE_BASE_URL }
+        - name: SERVER_PORT
+          title: Listen port
+          description: Port the connector listens on. Keep it equal to the Service port.
+          type: integer
+          default: 8080
+          required: false
+          secret: false
+          advanced: true
+          bind: { env: SERVER_PORT }

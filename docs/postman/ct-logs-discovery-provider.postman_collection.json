@@ -1,0 +1,410 @@
+{
+  "info": {
+    "name": "CT Logs Discovery Provider",
+    "description": "Try the API of the CT Logs Discovery Provider without the platform. The README next to this file shows how to start a local connector.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. Connector",
+      "item": [
+        {
+          "name": "Interfaces",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"serves the kind CTLogs-SSLMate\", () => {",
+                  "    const group = pm.response.json().find(g => g.functionGroupCode === \"discoveryProvider\");",
+                  "    pm.expect(group.kinds).to.include(\"CTLogs-SSLMate\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{connectorUrl}}/v1",
+              "host": [
+                "{{connectorUrl}}"
+              ],
+              "path": [
+                "v1"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Health",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"the connector is ok\", () => pm.expect(pm.response.json().status).to.eql(\"ok\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{connectorUrl}}/v1/health",
+              "host": [
+                "{{connectorUrl}}"
+              ],
+              "path": [
+                "v1",
+                "health"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Discovery attributes",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"lists the domain and the API key\", () => {",
+                  "    pm.expect(pm.response.json().map(a => a.name)).to.include.members([\"data_domain\", \"data_apiKey\"]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{connectorUrl}}/v1/discoveryProvider/CTLogs-SSLMate/attributes",
+              "host": [
+                "{{connectorUrl}}"
+              ],
+              "path": [
+                "v1",
+                "discoveryProvider",
+                "CTLogs-SSLMate",
+                "attributes"
+              ]
+            },
+            "description": "The attributes of a discovery."
+          }
+        },
+        {
+          "name": "Validate attributes",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{connectorUrl}}/v1/discoveryProvider/CTLogs-SSLMate/attributes/validate",
+              "host": [
+                "{{connectorUrl}}"
+              ],
+              "path": [
+                "v1",
+                "discoveryProvider",
+                "CTLogs-SSLMate",
+                "attributes",
+                "validate"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "[\n  {\n    \"uuid\": \"80ca4681-01a3-45c0-a606-ea46990eba6d\",\n    \"name\": \"data_domain\",\n    \"contentType\": \"string\",\n    \"content\": [\n      {\n        \"data\": \"{{domain}}\"\n      }\n    ]\n  },\n  {\n    \"uuid\": \"a1367844-566f-4bd6-97a3-2e0aea2c1478\",\n    \"name\": \"data_includeSubdomains\",\n    \"contentType\": \"boolean\",\n    \"content\": [\n      {\n        \"data\": false\n      }\n    ]\n  }\n]",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Find certificates",
+      "item": [
+        {
+          "name": "Start the discovery",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set(\"discoveryName\", `postman-${Date.now()}`);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"the discovery is in progress\", () => pm.expect(pm.response.json().status).to.eql(\"inProgress\"));",
+                  "pm.environment.set(\"discoveryUuid\", pm.response.json().uuid);",
+                  "pm.environment.set(\"attempts\", 0);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{connectorUrl}}/v1/discoveryProvider/discover",
+              "host": [
+                "{{connectorUrl}}"
+              ],
+              "path": [
+                "v1",
+                "discoveryProvider",
+                "discover"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{discoveryName}}\",\n  \"kind\": \"CTLogs-SSLMate\",\n  \"attributes\": [\n    {\n      \"uuid\": \"80ca4681-01a3-45c0-a606-ea46990eba6d\",\n      \"name\": \"data_domain\",\n      \"contentType\": \"string\",\n      \"content\": [\n        {\n          \"data\": \"{{domain}}\"\n        }\n      ]\n    },\n    {\n      \"uuid\": \"a1367844-566f-4bd6-97a3-2e0aea2c1478\",\n      \"name\": \"data_includeSubdomains\",\n      \"contentType\": \"boolean\",\n      \"content\": [\n        {\n          \"data\": false\n        }\n      ]\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Asks SSLMate for the certificates of the domain, without an API key. SSLMate allows only a small number of such requests per hour."
+          }
+        },
+        {
+          "name": "Read the certificates",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "setTimeout(() => {}, 5000);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "const discovery = pm.response.json();",
+                  "const attempts = Number(pm.environment.get(\"attempts\")) + 1;",
+                  "pm.environment.set(\"attempts\", attempts);",
+                  "if (discovery.status === \"inProgress\" && attempts < 180) {",
+                  "    pm.execution.setNextRequest(pm.info.requestName);",
+                  "} else if (discovery.status === \"inProgress\") {",
+                  "    pm.test(\"the discovery ends within 15 minutes\", () => pm.expect.fail(\"it is still in progress\"));",
+                  "    pm.execution.setNextRequest(null);",
+                  "} else {",
+                  "    pm.test(\"the discovery is completed\", () => pm.expect(discovery.status).to.eql(\"completed\"));",
+                  "    pm.test(\"the certificates have content\", () => {",
+                  "        pm.expect(discovery.certificateData || []).to.satisfy(list => list.every(c => c.base64Content));",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{connectorUrl}}/v1/discoveryProvider/discover/{{discoveryUuid}}",
+              "host": [
+                "{{connectorUrl}}"
+              ],
+              "path": [
+                "v1",
+                "discoveryProvider",
+                "discover",
+                "{{discoveryUuid}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{discoveryName}}\",\n  \"kind\": \"CTLogs-SSLMate\",\n  \"pageNumber\": 1,\n  \"itemsPerPage\": 10\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Repeats itself in a run of the collection until the discovery has ended, for at most 15 minutes. If the discovery is still in progress then, the run stops and does not delete it. When you send it by hand, repeat it while the status is inProgress."
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Errors",
+      "item": [
+        {
+          "name": "Name in use",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 404\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{connectorUrl}}/v1/discoveryProvider/discover",
+              "host": [
+                "{{connectorUrl}}"
+              ],
+              "path": [
+                "v1",
+                "discoveryProvider",
+                "discover"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{discoveryName}}\",\n  \"kind\": \"CTLogs-SSLMate\",\n  \"attributes\": [\n    {\n      \"uuid\": \"80ca4681-01a3-45c0-a606-ea46990eba6d\",\n      \"name\": \"data_domain\",\n      \"contentType\": \"string\",\n      \"content\": [\n        {\n          \"data\": \"{{domain}}\"\n        }\n      ]\n    },\n    {\n      \"uuid\": \"a1367844-566f-4bd6-97a3-2e0aea2c1478\",\n      \"name\": \"data_includeSubdomains\",\n      \"contentType\": \"boolean\",\n      \"content\": [\n        {\n          \"data\": false\n        }\n      ]\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "The name of a discovery must be unique in the connector."
+          }
+        },
+        {
+          "name": "Unknown discovery",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 404\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{connectorUrl}}/v1/discoveryProvider/discover/00000000-0000-0000-0000-000000000000",
+              "host": [
+                "{{connectorUrl}}"
+              ],
+              "path": [
+                "v1",
+                "discoveryProvider",
+                "discover",
+                "00000000-0000-0000-0000-000000000000"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{discoveryName}}\",\n  \"kind\": \"CTLogs-SSLMate\",\n  \"pageNumber\": 1,\n  \"itemsPerPage\": 10\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Clean up",
+      "item": [
+        {
+          "name": "Delete the discovery",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"the discovery is deleted\", () => pm.expect(pm.response.code).to.be.oneOf([200, 204]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{connectorUrl}}/v1/discoveryProvider/discover/{{discoveryUuid}}",
+              "host": [
+                "{{connectorUrl}}"
+              ],
+              "path": [
+                "v1",
+                "discoveryProvider",
+                "discover",
+                "{{discoveryUuid}}"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

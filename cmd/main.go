@@ -19,7 +19,7 @@ import (
 	"time"
 )
 
-var version = "1.0.3"
+var version = "1.1.0-develop"
 
 var routes map[string][]model.EndpointDto
 
