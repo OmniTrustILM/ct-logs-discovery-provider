@@ -1,0 +1,1 @@
+{{ include "chart-lib.connector" (list . "ct-logs-discovery-provider.settings") }}

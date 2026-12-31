@@ -56,7 +56,7 @@ With the Kubernetes Operator, add it to `spec.env`.
 
 Use `verify-full` in production. If the certificate is from a private CA, [trust this CA](#trust-a-private-ca).
 
-With `verify-ca` and a host name that is not in the certificate, name the file with the CA as the root certificate: `DATABASE_PROPS=sslrootcert=<PATH>`. With Helm and `trusted.certificates`, the path is `/etc/ssl/certs/ca.crt`. With the Kubernetes Operator and the example below, it is `/trusted/ca.crt`.
+With `verify-ca` and a host name that is not in the certificate, name the file with the CA as the root certificate: `DATABASE_PROPS=sslrootcert=<PATH>`. With Helm and `trusted`, the path is `/etc/ssl/certs/ca.crt`. With the Kubernetes Operator and the example below, it is `/trusted/ca.crt`.
 
 ## Trust a private CA
 
@@ -70,6 +70,15 @@ trusted:
     -----BEGIN CERTIFICATE-----
     ...
     -----END CERTIFICATE-----
+```
+
+If the certificate is already in a Secret of your own in the namespace, name the Secret instead. It cannot be the Secret `trusted-certificates-ct-logs-discovery-provider`, which belongs to the chart. After you change your Secret, restart the pod yourself:
+
+```yaml
+trusted:
+  existingSecret:
+    name: database-ca
+    key: ca.crt
 ```
 
 With the Kubernetes Operator, store it in the cluster:
@@ -110,4 +119,4 @@ The connection to the database does not use the proxy.
 
 ## Credentials in the chart values
 
-Without `existingSecret`, the chart creates the Secret `ct-logs-discovery-provider-secret` from the `database.*` values, and connects through PgBouncer, the connection pool of the platform, unless `global.database.pgBouncer.enabled` is `false`. Helm keeps these values in its release history, so prefer your own Secret. Your Secret must have another name than this one.
+Without `existingSecret`, the chart creates the Secret `ct-logs-discovery-provider-secret` from the `database.*` values, and connects through PgBouncer, the connection pool of the platform, unless `global.database.pgBouncer.enabled` is `false`. Helm keeps these values in its release history, so prefer your own Secret. Your Secret must have another name than this one. When you change these values and upgrade, the pod restarts.
