@@ -5,11 +5,13 @@
 This repository contains [Helm](https://helm.sh/) charts as part of the ILM platform.
 
 ## Prerequisites
-- Kubernetes 1.19+, or 1.21+ with `podDisruptionBudget.enabled`
+- A Kubernetes version that the Kubernetes project still maintains
 - Helm 3.8.0+
-- PostgreSQL 12+
+- A PostgreSQL version that the PostgreSQL project still supports
 
 ## Using this Chart
+
+The platform chart `ilm` contains this chart under the key `ctLogsDiscoveryProvider`. To use it there, set `ctLogsDiscoveryProvider.enabled` to `true`, and put the other values of this chart, except `global`, under the same key. The platform chart registers the connector itself, so leave `registration` empty there. See [As part of the platform chart](../../../docs/site/deployment/index.md#as-part-of-the-platform-chart).
 
 ### Installation
 
@@ -23,13 +25,13 @@ kubectl create namespace ilm
 **Create `values.yaml`**
 
 > **Note**
-> You can also use `--set` options for the helm to apply configuration for the chart.
+> You can also use the `--set` options of Helm to configure the chart.
 
 Copy the default `values.yaml` of the chart version you install and modify the values accordingly:
 ```bash
 helm show values --version <version> oci://hub.omnitrustregistry.com/ilm-helm/ct-logs-discovery-provider > values.yaml
 ```
-Now edit the `values.yaml` according to your desired stated, see [Configurable parameters](#configurable-parameters) for more information.
+Now edit the `values.yaml` according to your desired state. See [Configurable parameters](#configurable-parameters) for more information.
 
 Set at least `existingSecret`, or the `database.*` values. With the `database.*` values, also set `global.database.pgBouncer.enabled` to `false` if you do not use the PgBouncer of the platform. [Deploy with Helm](../../../docs/site/deployment/helm.md) shows a complete example.
 
@@ -54,13 +56,17 @@ Always make sure you save the `values.yaml` and all `--set` and `--set-file` opt
 > **Warning**
 > Be sure that you always save your previous configuration!
 
-For upgrading the installation, update your configuration. If your `values.yaml` is a copy of the defaults of an older version, remove `image.tag` from it: otherwise the old image stays in use. Then run:
+For upgrading the installation, update your configuration. If your `values.yaml` is a copy of the defaults of an older version, remove `image.tag`, `image.digest` and `global.replicaCount` from it: otherwise the old image stays in use, and `replicaCount` has no effect. For the same reason, do not upgrade with `--reuse-values`. Then run:
 ```bash
 helm upgrade --namespace ilm --version <version> -f values.yaml ilm-ct-logs-discovery-provider oci://hub.omnitrustregistry.com/ilm-helm/ct-logs-discovery-provider
 ```
 
 > **Note**
-> If the same pull secret is in `global.image.pullSecrets` and in `image.pullSecrets`, the first upgrade from version 1.0 or older can remove it from the Deployment. See [Upgrade from 2.1.0 or older](https://github.com/OmniTrustILM/helm-common#upgrade-from-210-or-older).
+> Check two settings before the first upgrade from version 1.0 or older if the release was installed with Helm 3, or with Helm 4 and `--server-side=false`:
+> - a pull secret that is in `global.image.pullSecrets` and in `image.pullSecrets`
+> - a variable in `additionalEnv.variables` or `global.additionalEnv.variables` that the chart also sets, such as `LOG_LEVEL`, or that is in both lists
+>
+> The older chart rendered them twice, and this upgrade removes both copies from the Deployment, although Helm reports success. To keep them, use Helm 4 with `--server-side=true` for this upgrade, or run the same upgrade twice. See [Upgrade from 2.1.0 or older](https://github.com/OmniTrustILM/helm-common#upgrade-from-210-or-older).
 
 ### Uninstall
 
@@ -72,7 +78,7 @@ helm uninstall --namespace ilm ilm-ct-logs-discovery-provider
 ## Configurable parameters
 
 You can find current values in the [values.yaml](values.yaml).
-You can also Specify each parameter using the `--set` or `--set-file` argument to `helm install`.
+You can also specify each parameter using the `--set` or `--set-file` argument to `helm install`.
 
 ### Global parameters
 
@@ -85,18 +91,18 @@ Global values are used to define common parameters for the chart and all its sub
 | global.image.repository           | `""`                   | Global docker image repository name                                   |
 | global.image.pullSecrets          | `[]`                   | Global array of secret names for image pull                           |
 | global.database.type              | `""`                   | Type of the database, currently only `postgresql` is supported        |
-| global.database.host              | `""`                   | Host where is the database located                                    |
-| global.database.port              | `""`                   | Port on which is the database listening                               |
+| global.database.host              | `""`                   | Host where the database is located                                    |
+| global.database.port              | `""`                   | Port on which the database is listening                               |
 | global.database.name              | `""`                   | Database name                                                         |
 | global.database.username          | `""`                   | Username to access the database                                       |
 | global.database.password          | `""`                   | Password to access the database                                       |
 | global.database.pgBouncer.enabled | `true`                 | Enable pgBouncer for database connection pooling and management       |
-| global.database.pgBouncer.host    | `"pg-bouncer-service"` | Host where is the pgBouncer located                                   |
-| global.database.pgBouncer.port    | `5432`                 | Port on which is the pgBouncer listening                              |
+| global.database.pgBouncer.host    | `"pg-bouncer-service"` | Host where the pgBouncer is located                                   |
+| global.database.pgBouncer.port    | `5432`                 | Port on which the pgBouncer is listening                              |
 | global.trusted.certificates       | `""`                   | List of additional CA certificates that should be trusted             |
 | global.httpProxy                  | `""`                   | Proxy to be used to access external resources through http            |
 | global.httpsProxy                 | `""`                   | Proxy to be used to access external resources through https           |
-| global.noProxy                    | `""`                   | Defines list of external resources that should not use proxy settings |
+| global.noProxy                    | `""`                   | List of external resources that should not use proxy settings         |
 | global.initContainers             | `[]`                   | Global init containers                                                |
 | global.sidecarContainers          | `[]`                   | Global sidecar containers                                             |
 | global.additionalVolumes          | `[]`                   | Global additional volumes                                             |
@@ -113,8 +119,8 @@ The following values may be configured:
 | Parameter                                    | Default value                           | Description                                                                                                                                   |
 |----------------------------------------------|-----------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------|
 | database.type                                | `"postgresql"`                          | Type of the database, currently only `postgresql` is supported                                                                                |
-| database.host                                | `"host.docker.internal"`                | Host where is the database located                                                                                                            |
-| database.port                                | `5432`                                  | Port on which is the database listening                                                                                                       |
+| database.host                                | `"host.docker.internal"`                | Host where the database is located                                                                                                            |
+| database.port                                | `5432`                                  | Port on which the database is listening                                                                                                       |
 | database.name                                | `"ilmdb"`                        | Database name                                                                                                                                 |
 | database.schema                              | `"ctlogs"`                              | Database schema name                                                                                                                          |
 | database.sslMode                             | `"disable"`                             | SSL mode for the database connection, see [possible values](https://www.postgresql.org/docs/current/libpq-connect.html#LIBPQ-CONNECT-SSLMODE) |
@@ -125,7 +131,7 @@ The following values may be configured:
 | trusted.existingSecret.key                   | `""`                                    | Key in this Secret; empty selects `ca.crt`                                                                                                    |
 | httpProxy                                    | `""`                                    | Proxy to be used to access external resources through http                                                                                    |
 | httpsProxy                                   | `""`                                    | Proxy to be used to access external resources through https                                                                                   |
-| noProxy                                      | `""`                                    | Defines list of external resources that should not use proxy settings                                                                         |
+| noProxy                                      | `""`                                    | List of external resources that should not use proxy settings                                                                                 |
 | replicaCount                                 | `1`                                     | Number of replicas for the application                                                                                                        |
 | strategy                                     | `{}`                                    | Update strategy of the Deployment; empty keeps the rolling update of Kubernetes. To change an installed release to `type: Recreate` with Helm 4, run the upgrade with `--server-side=false`|
 | nameOverride                                 | `ct-logs-discovery-provider`                            | Override for the chart name. Used as the `app.kubernetes.io/name` selector label value and as input to the fullname helper. Pinned to keep selectors stable across chart renames; changing this requires manual cleanup of existing Deployments. |
@@ -176,7 +182,7 @@ The following values may be configured:
 
 #### Registration parameters
 
-A Job registers the connector in the platform after each installation and upgrade. It runs only if `registration` is set and the number of replicas is not 0. A failed registration does not fail the release; the log of the Job shows the reason. [Register the connector](../../../docs/site/deployment/helm.md#4-register-the-connector) has an example.
+A Job registers the connector in the platform with each installation and upgrade. It runs only if `registration` is set and the number of replicas is not 0. A failed registration does not fail the release; the log of the Job shows the reason. [Register the connector](../../../docs/site/deployment/helm.md#4-register-the-connector) has an example.
 
 | Parameter                       | Default value | Description                                                                     |
 |---------------------------------|---------------|---------------------------------------------------------------------------------|
@@ -185,6 +191,21 @@ A Job registers the connector in the platform after each installation and upgrad
 | registration.versions           | none          | List of versions to register. Set it: without the list, the chart registers `v2`, which this connector does not have |
 | registration.versions[].version | none          | `v1`, required in each entry                                                    |
 | registration.versions[].name    | none          | Name for this version instead of `registration.name`                            |
+
+#### Parameters of the curl image
+
+The registration Job and the pod of `helm test` use this image. They run on the nodes that `nodeSelector` and `tolerations` select.
+
+| Parameter              | Default value               | Description                                                                |
+|------------------------|-----------------------------|----------------------------------------------------------------------------|
+| curl.image.registry    | `hub.omnitrustregistry.com` | Docker registry name for the image                                         |
+| curl.image.repository  | `ilm`                       | Docker image repository name                                               |
+| curl.image.name        | `curl`                      | Docker image name                                                          |
+| curl.image.tag         | `8.24.0`                    | Docker image tag                                                           |
+| curl.image.digest      | `""`                        | Docker image digest, will override tag if specified                        |
+| curl.image.pullPolicy  | `IfNotPresent`              | Image pull policy                                                          |
+| curl.image.pullSecrets | `[]`                        | Array of secret names for image pull; `image.pullSecrets` is not used here |
+| curl.image.resources   | `{}`                        | The resources for the container                                            |
 
 #### Customization parameters
 
@@ -201,7 +222,7 @@ A Job registers the connector in the platform after each installation and upgrad
 
 #### Probes parameters
 
-For mode details about probes, see the [Kubernetes documentation](https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/).
+For more details about probes, see the [Kubernetes documentation](https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/).
 
 | Parameter                                  | Default value | Description                                                                        |
 |--------------------------------------------|---------------|------------------------------------------------------------------------------------|

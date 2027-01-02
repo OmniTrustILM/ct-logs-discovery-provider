@@ -59,7 +59,7 @@ The API key of SSLMate does not belong here. You store it in the platform, in th
 If you installed the platform with its Helm chart, you can deploy the connector with it. It then uses the database of the platform, and is registered and upgraded together with the platform:
 
 1. [Create the Secret](#2-create-the-secret) as above, with the address and the credentials of the platform database.
-2. Add this to the values of the platform, with the name of your platform release:
+2. Add this to the values of the platform:
 
    ```yaml
    ctLogsDiscoveryProvider:
@@ -73,13 +73,10 @@ If you installed the platform with its Helm chart, you can deploy the connector 
                app.kubernetes.io/name: platform-core
          - podSelector:
              matchLabels:
-               batch.kubernetes.io/job-name: <PLATFORM_RELEASE>-register-connectors-job
-         - podSelector:
-             matchLabels:
                app.kubernetes.io/component: test-connection
    ```
 
-   The policy [restricts the network access](helm.md#2-restrict-network-access) to ILM Core, to the job that registers the connectors, and to the pod that `helm test` starts. It needs version 1.1.0 of the connector. Platform chart 2.21.0 installs an older version that ignores `networkPolicy`: with it, first create a NetworkPolicy of your own that admits the same pods to port 8080.
+   The policy [restricts the network access](helm.md#2-restrict-network-access): it admits ILM Core and every pod in the namespace with the label `app.kubernetes.io/component: test-connection`, including the test pods of other connectors. It needs version 1.1.0 of the connector. Platform chart 2.21.0 installs an older version that ignores `networkPolicy`: with it, first create a NetworkPolicy of your own. It must admit ILM Core, the pod that `helm test` starts, which has the label `app.kubernetes.io/name: ct-logs-discovery-provider` there, and the job that registers the connectors, which calls the connector in this version, to port 8080. The label of the job is `batch.kubernetes.io/job-name: <PLATFORM_RELEASE>-register-connectors-job`, with the name of the Helm release of the platform.
 
 3. Upgrade the platform.
 4. In the platform, open **Connectors** and approve `CT-Logs-Discovery-Provider`.
