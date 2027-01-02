@@ -39,7 +39,7 @@ Several replicas can share one database:
 - Helm: `replicaCount: 2`
 - Kubernetes Operator: `spec.replicas: 2`
 
-The chart does not support autoscaling. A discovery stays on the replica that accepted it.
+The chart creates no autoscaler. A discovery stays on the replica that accepted it.
 
 ## Memory
 
@@ -79,4 +79,5 @@ The connector updates its tables when it starts.
 |---|---|
 | With the SSL mode `verify-ca` and no root certificate, the connector also checks the host name of the database | If the name does not match the certificate, [set the root certificate](deployment/configuration.md#encrypt-the-connection-to-the-database) |
 | Helm chart: `replicaCount` takes effect. Before, `global.replicaCount` always replaced it | Check the value |
-| Helm chart: the `autoscaling` values are gone. They never created an autoscaler | The chart always sets the number of replicas, so remove an autoscaler of your own |
+| Helm chart: the chart creates no autoscaler, so the `autoscaling` limits have no effect | If you run an autoscaler of your own, keep `autoscaling.enabled: true`: the chart then does not set the number of replicas, and `replicaCount` has no effect. Otherwise, remove the `autoscaling` block and set the number with `replicaCount` |
+| Helm chart: `nodeSelector`, `tolerations` and `affinity` take effect. Before, the chart ignored them | Check the values |
